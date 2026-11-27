@@ -1,0 +1,70 @@
+[
+  {
+    "input": [
+      2000,
+      1000
+    ],
+    "output": [
+      4000,
+      2000
+    ],
+    "inference_seconds": 0.745,
+    "device": "cuda",
+    "tile": 256,
+    "rss_peak_mib": 999,
+    "rss_increase_mib": 459,
+    "torch_peak_allocated_mib": 37,
+    "torch_peak_reserved_mib": 38
+  },
+  {
+    "input": [
+      2500,
+      2000
+    ],
+    "output": [
+      5000,
+      4000
+    ],
+    "inference_seconds": 1.118,
+    "device": "cuda",
+    "tile": 256,
+    "rss_peak_mib": 1067,
+    "rss_increase_mib": 109,
+    "torch_peak_allocated_mib": 37,
+    "torch_peak_reserved_mib": 38
+  },
+  {
+    "input": [
+      4000,
+      3000
+    ],
+    "output": [
+      8000,
+      6000
+    ],
+    "inference_seconds": 2.524,
+    "device": "cuda",
+    "tile": 256,
+    "rss_peak_mib": 1236,
+    "rss_increase_mib": 275,
+    "torch_peak_allocated_mib": 37,
+    "torch_peak_reserved_mib": 38
+  },
+  {
+    "input": [
+      6000,
+      4000
+    ],
+    "output": [
+      12000,
+      8000
+    ],
+    "inference_seconds": 5.25,
+    "device": "cuda",
+    "tile": 256,
+    "rss_peak_mib": 1547,
+    "rss_increase_mib": 568,
+    "torch_peak_allocated_mib": 37,
+    "torch_peak_reserved_mib": 38
+  }
+]

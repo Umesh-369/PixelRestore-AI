@@ -1,6 +1,6 @@
 # PixelRestore AI
 
-**A 2× image super-resolution studio and a reproducible comparison of bicubic interpolation, SRCNN, and residual FSRCNN.**
+**Full-resolution 4K and 8K restoration with pretrained Real-ESRGAN, alongside the original self-trained SRCNN and residual FSRCNN research workspace.**
 
 Can a small network recover enough detail to justify its extra inference time? On 16 held-out DIV2K crops, residual FSRCNN gained **0.586 dB over bicubic** and ran in **12.12 ms per crop** on an RTX 3050 Laptop GPU. SRCNN gained **0.501 dB** and took **22.13 ms**. The studio lets you inspect where those differences appear in an image.
 
@@ -40,6 +40,18 @@ The submission ZIP already includes the built frontend. For frontend development
 
 </details>
 
+## UHD restoration
+
+Choose Full HD (1920×1080), DCI 2K (2048×1080), 4K UHD (3840×2160), 8K UHD (7680×4320), or a custom canvas. Fit keeps the whole image within the target. Center crop fills the canvas and black padding retains the entire image at the exact canvas size. Download the encoded PNG, JPEG, or WebP at the displayed dimensions.
+
+The application selects the smallest power-of-two enlargement that covers the target, using the native 2× RRDB and 4× compact networks. Larger ratios use successive neural passes. The final resize matches the selected framing. CUDA inference uses mixed precision and overlapping input tiles. Only each tile's center enters the full-resolution CPU image. On CUDA allocation failure, the engine retries with smaller tiles and can complete the neural pass on CPU.
+
+Natural blends 60% neural output with 40% resized source. Balanced uses 82% neural output. High Detail uses the full prediction. Faces receive the same processing as the rest of the photograph. GAN reconstruction can synthesize facial features and fine texture. Use the synchronized divider, region controls, and 1–10× zoom to inspect them.
+
+Both upstream checkpoints ship under `results/` and are checksum-verified on first load. The research benchmarks below cover the self-trained 2× models and interpolation baselines. [Official 2× checkpoint](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.1) · [Official general 4× checkpoint](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) · [Upstream license](docs/Real-ESRGAN-LICENSE.txt)
+
+Send multipart field `file` to `POST /api/uhd` with query parameters `width`, `height`, `mode` (fit/crop/pad), `preset` (natural/balanced/high-detail), and `format` (png/jpeg/webp). Supply an optional UUID in `job` and poll `GET /api/progress/{job}` during the request. The binary response includes dimensions, processing time, neural pass factors, tile size, device, peak PyTorch GPU allocation, and encoded byte length in its headers. Run one Uvicorn worker per GPU for shared progress and serialized inference.
+
 ## Benchmarks
 
 Mean per-image luminance PSNR in dB. The epoch-9 column preserves the original checkpoint so the effect of continued training is visible alongside the interpolation baseline.
@@ -64,7 +76,7 @@ Every method received the same OpenCV bicubic-downsampled input. Evaluation used
 
 | Workspace | What to look for |
 |:---|:---|
-| **Restoration Studio** | Upload a PNG or JPEG, select a method, drag the input/output divider, and download the 2× PNG. |
+| **Restoration Studio** | Upload a PNG or JPEG, select the restoration settings, inspect details with the synchronized divider, and download the full-resolution result. |
 | **Comparison Lab** | Compare input, bicubic, and SRCNN at the same magnification. Look at thin edges and repeated textures. |
 | **Research Dashboard** | Choose a benchmark, pan and zoom against ground truth, then toggle absolute luminance-error heatmaps. All methods share the same error scale. |
 
@@ -123,6 +135,7 @@ Each model saves its validation-selected weights in `best.pt` and its latest opt
 .\.venv\Scripts\python -m pip install httpx==0.28.1
 .\.venv\Scripts\python verify.py
 .\.venv\Scripts\python verify_resolution.py
+.\.venv\Scripts\python verify_uhd.py
 ```
 
 The focused suite checks checkpoint identity, benchmark aggregation, heatmaps, upload handling, tile seams, and CUDA memory recovery. The resolution test sends 2, 5, 12, and 24 MP inputs through the API and decodes each output PNG.
@@ -133,7 +146,7 @@ Default upload limits are 25 MiB, 24 million pixels, and 8,192 pixels per side. 
 
 ## Scope and limitations
 
-The models learned a single synthetic 2× degradation with one training seed. The experiment measures agreement with known references. Real photographs can also contain lens blur, sensor noise, JPEG artifacts, and unknown resampling. The studio reports inference time and dimensions for user uploads. Ground-truth fidelity scores are available for the held-out benchmark images.
+The two self-trained research models learned a single synthetic 2× degradation with one training seed. The experiment measures agreement with known references. Real photographs can also contain lens blur, sensor noise, JPEG artifacts, and unknown resampling. The studio reports inference time and dimensions for user uploads. Ground-truth fidelity scores are available for the held-out benchmark images.
 
 [Full research report](RESEARCH_REPORT.md) · [Original SRCNN paper and project](https://mmlab.ie.cuhk.edu.hk/projects/SRCNN.html) · [Models and inference implementation](core.py)
 

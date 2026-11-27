@@ -1,0 +1,148 @@
+[
+  {
+    "factor": 2,
+    "seam_mae": 0.17279090113735784,
+    "seam_p99": 1.0,
+    "seam_max": 3
+  },
+  {
+    "factor": 4,
+    "seam_mae": 0.011877582083061534,
+    "seam_p99": 1.0,
+    "seam_max": 1
+  },
+  {
+    "simulated_oom_attempts": [
+      [
+        "cuda",
+        192
+      ],
+      [
+        "cuda",
+        96
+      ],
+      [
+        "cuda",
+        48
+      ],
+      [
+        "cpu",
+        96
+      ]
+    ]
+  },
+  {
+    "input": [
+      960,
+      540
+    ],
+    "dimensions": [
+      3840,
+      2160
+    ],
+    "format": "png",
+    "mode": "fit",
+    "preset": "natural",
+    "bytes": 10228486,
+    "seconds": 2.36234,
+    "device": "cuda",
+    "tile": 192,
+    "passes": "4",
+    "peak_allocated_mib": 105.67
+  },
+  {
+    "input": [
+      1920,
+      1080
+    ],
+    "dimensions": [
+      7680,
+      4320
+    ],
+    "format": "jpeg",
+    "mode": "fit",
+    "preset": "balanced",
+    "bytes": 6535350,
+    "seconds": 3.39713,
+    "device": "cuda",
+    "tile": 192,
+    "passes": "4",
+    "peak_allocated_mib": 105.67
+  },
+  {
+    "input": [
+      101,
+      79
+    ],
+    "dimensions": [
+      170,
+      100
+    ],
+    "format": "webp",
+    "mode": "pad",
+    "preset": "natural",
+    "bytes": 6584,
+    "seconds": 0.18052,
+    "device": "cuda",
+    "tile": 192,
+    "passes": "2",
+    "peak_allocated_mib": 125.53
+  },
+  {
+    "input": [
+      101,
+      79
+    ],
+    "dimensions": [
+      170,
+      100
+    ],
+    "format": "png",
+    "mode": "crop",
+    "preset": "high-detail",
+    "bytes": 34865,
+    "seconds": 0.16285,
+    "device": "cuda",
+    "tile": 192,
+    "passes": "2",
+    "peak_allocated_mib": 119.78
+  },
+  {
+    "input": [
+      101,
+      79
+    ],
+    "dimensions": [
+      128,
+      100
+    ],
+    "format": "png",
+    "mode": "fit",
+    "preset": "balanced",
+    "bytes": 25723,
+    "seconds": 0.1375,
+    "device": "cuda",
+    "tile": 192,
+    "passes": "2",
+    "peak_allocated_mib": 125.53
+  },
+  {
+    "input": [
+      101,
+      79
+    ],
+    "dimensions": [
+      808,
+      632
+    ],
+    "format": "png",
+    "mode": "fit",
+    "preset": "balanced",
+    "bytes": 648098,
+    "seconds": 0.2935,
+    "device": "cuda",
+    "tile": 192,
+    "passes": "2,4",
+    "peak_allocated_mib": 125.53
+  }
+]

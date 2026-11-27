@@ -3,6 +3,8 @@ import io
 import json
 import os
 import logging
+from typing import Literal
+from uuid import UUID
 
 import psutil
 from threading import Lock
@@ -17,11 +19,14 @@ from PIL import Image, UnidentifiedImageError
 import torch
 
 from core import DEVICE, METHODS, OUT, ROOT, TILE_SIZE, load_model, restore
+from real_models import WEIGHTS
+from uhd import enhance
 
 app = FastAPI(title="PixelRestore AI", version="1.0")
 lock = Lock()
 networks = {}
 model_times = {}
+progress = {}
 CHECKPOINTS = {"srcnn": "best.pt", "fsrcnn": "fsrcnn/best.pt"}
 PUBLIC_FILES = {"sample.png", "loss.png", "psnr.png", "ssim.png", "reconstruction.png", "detail.png", "benchmarks.csv"}
 PUBLIC_FILES.add("fsrcnn-loss.png")
@@ -59,11 +64,13 @@ def limits():
                 scale=2, tile_size=TILE_SIZE)
 
 
-def preflight(w, h, compare):
+def preflight(w, h, compare, uhd=False):
     if max(w, h) > MAX_SIDE:
         raise HTTPException(413, f"Input is {w} × {h}. Maximum length per side is {MAX_SIDE} px.")
     if w*h > MAX_PIXELS:
         raise HTTPException(413, f"Input has {w*h:,} pixels. Maximum is {MAX_PIXELS:,} pixels.")
+    if uhd:
+        return
     ow, oh = 2*w, 2*h
     if ow*oh > 4*MAX_PIXELS or max(ow, oh) > 2*MAX_SIDE:
         raise HTTPException(413, f"Requested output {ow} × {oh} exceeds the output limit.")
@@ -77,7 +84,7 @@ def preflight(w, h, compare):
                             f"of working RAM. {available//MIB} MiB available. Close other applications and retry.")
 
 
-def decode(file, compare=False):
+def decode(file, compare=False, uhd=False):
     if file.size is not None and file.size > MAX_BYTES:
         raise HTTPException(413, "Upload exceeds 25 MiB.")
     raw = file.file.read(MAX_BYTES + 1)
@@ -87,7 +94,7 @@ def decode(file, compare=False):
         with Image.open(io.BytesIO(raw)) as src:
             if src.format not in {"PNG", "JPEG"}:
                 raise HTTPException(415, "Choose a PNG or JPEG image.")
-            preflight(*src.size, compare)
+            preflight(*src.size, compare, uhd)
             src.verify()
     except Image.DecompressionBombError as exc:
         raise HTTPException(413, f"Image exceeds the {MAX_PIXELS:,}-pixel input limit.") from exc
@@ -137,15 +144,66 @@ def health():
 
 @app.get("/api/models")
 def models():
-    return {**dict.fromkeys(METHODS, True), **{k:(OUT/v).is_file() for k,v in CHECKPOINTS.items()}}
+    return {**dict.fromkeys(METHODS, True), **{k:(OUT/v).is_file() for k,v in CHECKPOINTS.items()},
+            "realesrgan": all((OUT/name).is_file() for name, _ in WEIGHTS.values())}
+
+
+@app.get("/api/progress/{job}")
+def restoration_progress(job: UUID):
+    return {"percent": progress.get(job, 0)}
+
+
+@app.post("/api/uhd")
+def restore_uhd(file: UploadFile = File(...), width: int = 3840, height: int = 2160,
+                mode: Literal["fit", "crop", "pad"] = "fit",
+                preset: Literal["natural", "balanced", "high-detail"] = "natural",
+                format: Literal["png", "jpeg", "webp"] = "png", job: UUID | None = None):
+    if not (1 <= min(width, height) and max(width, height) <= 8192 and width*height <= 7680*4320):
+        raise HTTPException(422, "Output must be within 8192 px per side and 33,177,600 pixels.")
+    with lock:
+        start = perf_counter()
+        def update(fraction):
+            if job is not None:
+                progress[job] = max(progress.get(job, 0), round(95*fraction))
+        try:
+            image = decode(file, uhd=True)
+            result, stats = enhance(image, width, height, mode, preset, update)
+            params = {"png": [cv2.IMWRITE_PNG_COMPRESSION, 3],
+                      "jpeg": [cv2.IMWRITE_JPEG_QUALITY, 95],
+                      "webp": [cv2.IMWRITE_WEBP_QUALITY, 95]}
+            ok, data = cv2.imencode("." + format, result, params[format])
+            if not ok:
+                raise HTTPException(500, "Image encoding failed.")
+        except (FileNotFoundError, ValueError) as exc:
+            raise HTTPException(503, str(exc)) from exc
+        finally:
+            progress.pop(job, None)
+        h, w = result.shape[:2]
+        return Response(memoryview(data), media_type=f"image/{format}", headers={
+            "X-Width": str(w), "X-Height": str(h), "X-Inference-Device": stats["device"],
+            "X-Tile-Size": str(stats["tile"]), "X-GPU-Peak-Bytes": str(stats["peak_bytes"]),
+            "X-Neural-Passes": ",".join(map(str, stats["factors"])),
+            "X-Inference-Ms": f"{1000*(perf_counter()-start):.2f}",
+            "Content-Disposition": f'attachment; filename="pixelrestore-{w}x{h}.{format}"'})
 
 
 @app.post("/api/restore")
 def restoration(method: str = "srcnn", file: UploadFile = File(...)):
     with lock:
         image = decode(file)
-        data, ms, stats = run(image, method)
         h, w = image.shape[:2]
+        if method == "realesrgan":
+            start = perf_counter()
+            try:
+                result, stats = enhance(image, 2*w, 2*h, "fit", "natural", lambda _: None)
+            except (ValueError, FileNotFoundError) as exc:
+                raise HTTPException(503, str(exc)) from exc
+            ok, encoded = cv2.imencode(".png", result)
+            if not ok:
+                raise HTTPException(500, "PNG encoding failed.")
+            data, ms = memoryview(encoded), (perf_counter()-start)*1000
+        else:
+            data, ms, stats = run(image, method)
     return Response(data, media_type="image/png", headers={"X-Inference-Ms": f"{ms:.3f}",
                     "X-Inference-Device":stats["device"], "X-Tile-Size":str(stats.get("tile", 0)),
                     "X-Width":str(w*2), "X-Height":str(h*2),

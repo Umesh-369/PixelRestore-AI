@@ -1,0 +1,9 @@
+DIV2K*/
+*.zip
+.venv/
+__pycache__/
+node_modules/
+.cache/
+frontend/dist/
+*.log
+
